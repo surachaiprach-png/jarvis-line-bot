@@ -22,21 +22,19 @@ OWNER_ID = os.getenv('OWNER_LINE_USER_ID', '').strip()
 OPENBOT_URL = os.getenv('OPENBOT_WEBHOOK_URL', '').strip()
 OPENBOT_SECRET = os.getenv('OPENBOT_WEBHOOK_SECRET', '').strip()
 
-COMMANDS = {'/ค้นหา': 'search', '/โพสต์': 'post', '/ติดตาม': 'track'}
-
 HELP = (
-    'คำสั่งของ JARVIS\n'
-    '/ค้นหา <เกณฑ์> - ค้นหาผู้สมัคร\n'
-    '/โพสต์ <ตำแหน่ง> - ร่างประกาศรับสมัคร\n'
-    '/ติดตาม <ชื่อ> - บันทึกผู้สมัครไว้ติดตาม\n'
-    '/myid - ดูรหัส LINE ของคุณ\n'
-    '/ช่วย - ดูคำสั่ง'
+    'ส่งข้อความให้ Recruit2 ค้นหา/โพสต์/ติดตาม\n\n'
+    'ตัวอย่าง:\n'
+    'ค้นหาพนักงานร้าน → ค้นหาผู้สมัคร\n'
+    'โพสต์พนักงาน BKK → ร่างประกาศ\n'
+    'ติดตามสมชาย → บันทึกชื่อ\n'
+    'หรือส่งข้อความปกติ → Recruit2 ตัดสินใจ'
 )
 
 
-def send_to_recruit2(command, detail, user_id, message_id):
+def send_to_recruit2(text, user_id, message_id):
     body = json.dumps(
-        {'type': 'line.command', 'data': {'command': command, 'text': detail, 'userId': user_id}},
+        {'type': 'line.message', 'data': {'text': text, 'userId': user_id}},
         ensure_ascii=False,
     ).encode('utf-8')
     timestamp = str(int(time.time()))
@@ -67,23 +65,17 @@ def build_reply(text, user_id, message_id):
     if text == '/myid':
         return 'รหัส LINE ของคุณ:\n' + user_id
 
-    parts = text.split(maxsplit=1)
-    first = parts[0] if parts else ''
-    if first not in COMMANDS:
-        return 'สวัสดีครับ พิมพ์ /ช่วย เพื่อดูคำสั่ง'
     if not OWNER_ID or user_id != OWNER_ID:
-        return 'คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลบอท'
-    if len(parts) < 2:
-        return 'กรุณาพิมพ์รายละเอียดต่อท้าย เช่น ' + first + ' พนักงานร้าน'
+        return 'ข้อความนี้ส่งได้เฉพาะผู้ดูแลบอท'
     if not OPENBOT_URL or not OPENBOT_SECRET:
         return 'ยังไม่ได้เชื่อมกับ Recruit2'
 
-    status = send_to_recruit2(COMMANDS[first], parts[1].strip(), user_id, message_id)
+    status = send_to_recruit2(text, user_id, message_id)
     if status in (200, 202):
-        return 'ส่งงานให้ Recruit2 แล้ว จะแจ้งผลกลับที่แชทนี้'
+        return 'ส่งให้ Recruit2 แล้ว จะแจ้งผลกลับที่แชทนี้'
     if status == 503:
-        return 'คอมที่รัน Recruit2 ปิดอยู่หรือไม่ว่าง ลองส่งใหม่ภายหลัง'
-    return 'ส่งงานให้ Recruit2 ไม่สำเร็จ'
+        return 'Recruit2 ปิดอยู่หรือไม่ว่าง ลองส่งใหม่ภายหลัง'
+    return 'ส่งให้ Recruit2 ไม่สำเร็จ'
 
 
 @app.route('/', methods=['GET'])
